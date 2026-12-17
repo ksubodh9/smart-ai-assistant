@@ -14,6 +14,7 @@ use Subodh\SmartAiAssistant\Core\Contracts\AnswerGenerator;
 use Subodh\SmartAiAssistant\Core\Contracts\ConversationStore;
 use Subodh\SmartAiAssistant\Core\Contracts\PassageSource;
 use Subodh\SmartAiAssistant\Core\Contracts\EscalationChannel;
+use Subodh\SmartAiAssistant\Core\Contracts\FactSource;
 use Subodh\SmartAiAssistant\Core\Contracts\Interpreter;
 use Subodh\SmartAiAssistant\Core\Contracts\KnowledgeSource;
 use Subodh\SmartAiAssistant\Core\Contracts\Redactor;
@@ -23,6 +24,8 @@ use Subodh\SmartAiAssistant\Core\Resolution\ResolverPipeline;
 use Subodh\SmartAiAssistant\Documents\DocumentIngester;
 use Subodh\SmartAiAssistant\Documents\TextChunker;
 use Subodh\SmartAiAssistant\Escalation\NullEscalationChannel;
+use Subodh\SmartAiAssistant\Facts\DatabaseFactSource;
+use Subodh\SmartAiAssistant\Facts\FactManager;
 use Subodh\SmartAiAssistant\Knowledge\CompositeKnowledgeSource;
 use Subodh\SmartAiAssistant\Knowledge\DatabaseKnowledgeSource;
 use Subodh\SmartAiAssistant\Knowledge\DocumentKnowledgeSource;
@@ -227,6 +230,15 @@ class SmartAiAssistantServiceProvider extends ServiceProvider
             );
         });
 
+        // Values that change over time, used in answers as {{key}}
+        $this->app->bind(FactSource::class, function ($app) {
+            return $app->make(config('smart-ai-assistant.facts.source', DatabaseFactSource::class));
+        });
+
+        $this->app->bind(FactManager::class, function () {
+            return new FactManager((int) config('smart-ai-assistant.facts.max_length', 500));
+        });
+
         $this->app->bind(AnswerCallLimiter::class, function ($app) {
             $answers = (array) config('smart-ai-assistant.documents.answers', []);
 
@@ -246,6 +258,7 @@ class SmartAiAssistantServiceProvider extends ServiceProvider
                 \Subodh\SmartAiAssistant\Console\Commands\IngestDocuments::class,
                 \Subodh\SmartAiAssistant\Console\Commands\ManageDocuments::class,
                 \Subodh\SmartAiAssistant\Console\Commands\ManageNotices::class,
+                \Subodh\SmartAiAssistant\Console\Commands\ManageFacts::class,
             ]);
         }
     }

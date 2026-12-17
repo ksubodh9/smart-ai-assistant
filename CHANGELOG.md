@@ -19,8 +19,18 @@ All notable changes to the Smart AI Assistant package will be documented in this
   - `smart-ai:eval` turns notices off so results do not depend on live notices.
   - New table `smart_ai_status_notices`; contract `Core\Contracts\StatusNoticeSource` for other sources.
 
+- **Facts**: values that change over time (a fee, a contact address) are written in knowledge base
+  answers as `{{key}}` and set with `php artisan smart-ai:fact set <key> "<text>" [--text=hi:...]
+  [--from="2027-04-01 00:00"]` (`list`, `remove`, `history`, `check`), or from a host admin screen
+  through `Facts\FactManager`. No deploy or re-seed is needed.
+  - Every change is a new row in `smart_ai_facts`, so old values stay as history and a new one can
+    be scheduled.
+  - A line that uses a fact without a current value is left out of the answer; `smart-ai:fact check`
+    lists such facts. An answer with no lines left counts as not found.
+  - Answers without `{{...}}` are unchanged and need no extra query. Documents are not affected.
+
 ### Host upgrade steps
-1. `php artisan migrate`
+1. `php artisan migrate`, then set the facts your answers use (`smart-ai:fact check`)
 2. In the published config (merge by hand, never force-publish): add
    `StatusNoticeStrategy::class` as the **first** entry of `resolution.strategies`,
    `'status_notices' => env('SMART_AI_STATUS_NOTICES', true)` to `capabilities`, and the

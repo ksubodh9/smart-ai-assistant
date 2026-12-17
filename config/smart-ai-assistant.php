@@ -177,6 +177,17 @@ return [
         'max_length' => 500,
     ],
 
+    // Values that change over time (fees, contact details), set with
+    // smart-ai:fact or Facts\FactManager and written in knowledge base answers
+    // as {{key}}. A line that uses a fact without a current value is left out.
+    'facts' => [
+        // Class implementing Subodh\SmartAiAssistant\Core\Contracts\FactSource
+        'source' => \Subodh\SmartAiAssistant\Facts\DatabaseFactSource::class,
+
+        // Longest text per language (characters)
+        'max_length' => 500,
+    ],
+
     // Host DataTool classes (Subodh\SmartAiAssistant\Core\Contracts\DataTool),
     // tried in order. A tool runs for a logged-in user when every argument in
     // its argumentSchema() was found by understanding.entities, and only after

@@ -32,6 +32,10 @@ php artisan smart-ai:documents [list] [--all] | archive "Title"
 php artisan smart-ai:notice post PAYMENTS "Payments are delayed." [--text="hi:..."] [--minutes=60|0]   # default: status_notices.default_minutes
 php artisan smart-ai:notice [list] [--all] | end PAYMENTS | end --id=3 | end --all
 
+# Values that change over time, written in KB answers as {{key}}; never put a changeable amount in the answer text
+php artisan smart-ai:fact set support_email "help@example.com" [--text="hi:..."] [--from="2027-04-01 00:00"]
+php artisan smart-ai:fact [list] | remove <key> | history <key> | check   # check: used in answers but no value
+
 # Delete conversations idle longer than conversations.retention_days (no-op when null); hosts schedule it daily
 php artisan smart-ai:prune [--days=90]
 
@@ -98,6 +102,8 @@ These come from the first migration:
 - `smart_ai_messages`: `sender_type` is one of user, ai, or system.
 
 The status notices migration adds `smart_ai_status_notices` (`service`, `messages` JSON per language, `starts_at`, `ends_at`, `posted_by`); ending a notice sets `ends_at`. `GET /smart-assistant/notices` (route `smart-assistant.notices`) returns the active ones for the widget.
+
+The facts migration adds `smart_ai_facts` (`key`, `texts` JSON per language, `starts_at`, `set_by`), append-only: the newest started row is current, null `texts` withdraws it. `Facts\FactRenderer` fills `{{key}}` in `KnowledgeLookupStrategy` and drops lines whose fact has no value (see "Facts" in ARCHITECTURE.md).
 
 The second migration (step 12) adds the document tables:
 - `smart_ai_documents`: one row per version (`service`, `title`, `file_name`, `mime`, `size`, sha256 `checksum`, `audience` public/users, `version`, `status` active/archived).

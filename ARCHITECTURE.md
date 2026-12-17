@@ -420,6 +420,19 @@ returns the active ones. They are used in two places:
 `NoticeFormatter` builds one paragraph per notice and language; a notice with
 no text in a language uses the default language's text.
 
+### Facts (`{{key}}` in answers)
+
+Values that change over time, in `smart_ai_facts` (`key`, `texts` per language,
+`starts_at`, `set_by`). Rows are only added: the current value is the newest
+one that has started, and a row with null `texts` withdraws the fact.
+`Facts\FactManager` is the write side (used by `smart-ai:fact`).
+
+`KnowledgeLookupStrategy` passes each answer through `Facts\FactRenderer`, which
+reads `Core\Contracts\FactSource` (default `Facts\DatabaseFactSource`) only when
+the answer has placeholders. A line with a missing fact is dropped; if nothing
+is left the strategy returns null and the next one runs. The stored message is
+the rendered text, i.e. what the user saw.
+
 ### Evaluation (`smart-ai:eval`)
 
 `Evaluation\Evaluator` replays queries through the bound `Interpreter` and

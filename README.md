@@ -211,6 +211,16 @@ domain `general`). Publish the config once
     keeps one until it is ended. Admin screens can call
     `Notices\StatusNoticeManager::post()` / `end()`.
 
+17. `facts`: values that change over time, such as a fee or the support email.
+    Write them in knowledge base answers as `{{support_email}}` and set them
+    with `php artisan smart-ai:fact set support_email "help@example.com"`.
+    Use `--text="hi:..."` for other languages and `--from="2027-04-01 00:00"`
+    to schedule a change. `smart-ai:fact list` shows current and scheduled
+    values, `history <key>` the earlier ones, `remove <key>` withdraws one, and
+    `check` lists facts that answers use but that have no value. A line whose
+    fact has no value is left out, so keep each changeable value in a line of
+    its own. Admin screens can call `Facts\FactManager`.
+
 The config is merged one level deep: a top-level key in your file replaces the
 package's value for that key entirely. The exception is `widget`, whose
 sections keep their defaults for keys you leave out.
