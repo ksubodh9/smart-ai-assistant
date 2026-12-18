@@ -44,6 +44,7 @@ All notable changes to the Smart AI Assistant package will be documented in this
   - Fails open: after an error or timeout (1.5 s) the service is skipped for 30 s.
 - Error definitions: the longest matching text wins (was: the oldest), and extra spaces no longer
   prevent a match. A short entry such as "failed" used to hide the entry for the full message.
+- Widget: with `bootstrap_modal_compat`, Enter sends the message again and the input grows with the text.
 - Widget: script and stylesheet URLs change with the files, so a browser no longer keeps running the
   scripts of an earlier release (it showed "Is it one of these?" without its buttons).
 - Widget: a reply longer than the panel is shown from its start, not its end.

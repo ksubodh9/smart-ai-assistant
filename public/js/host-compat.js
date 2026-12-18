@@ -195,22 +195,23 @@ class HostCompat {
                 }, 100);
             });
 
-            // Add keyboard event handling so typing works
+            // Keep key events from the page's modals. Not in the capture phase: that also
+            // stops the widget's own listeners on the input (Enter to send, auto-grow)
             chatInput.addEventListener('keydown', (e) => {
                 e.stopPropagation();
-            }, true);
+            });
 
             chatInput.addEventListener('keyup', (e) => {
                 e.stopPropagation();
-            }, true);
+            });
 
             chatInput.addEventListener('keypress', (e) => {
                 e.stopPropagation();
-            }, true);
+            });
 
             chatInput.addEventListener('input', (e) => {
                 e.stopPropagation();
-            }, true);
+            });
         }
 
         // Override Bootstrap's enforceFocus if it exists
