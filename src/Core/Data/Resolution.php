@@ -15,6 +15,10 @@ final class Resolution
     public const EXIT = 'exit';
     // A known issue with the service was shown; the conversation status is left unchanged
     public const NOTICE = 'notice';
+    // Checked, and still waiting for something outside the user's control
+    public const PENDING = 'pending';
+    // The user was asked which record they mean; the conversation status is left unchanged
+    public const CHOOSE = 'choose';
 
     /**
      * @param  string  $source  Wire-format source, e.g. 'kb', 'unknown', 'greeting'
@@ -24,6 +28,8 @@ final class Resolution
      * @param  array<string, mixed>  $provenance  e.g. ['strategy' => 'knowledge_lookup', 'knowledge_id' => 7]
      * @param  list<array<string, mixed>>  $blocks  Wire-format blocks (e.g. key_value); when set they
      *         replace the text blocks built from $answers, which remain the plain-text version
+     * @param  list<array<string, mixed>>  $actions  Buttons: 'id' plus its values; texts ('label', ...) per
+     *         language code. An 'escalate' entry replaces the default "raise a ticket" action
      */
     public function __construct(
         public readonly string $outcome,
@@ -32,6 +38,7 @@ final class Resolution
         public readonly bool $persist = false,
         public readonly array $provenance = [],
         public readonly array $blocks = [],
+        public readonly array $actions = [],
     ) {
     }
 }

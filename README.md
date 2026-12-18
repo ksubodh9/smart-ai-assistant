@@ -221,6 +221,38 @@ domain `general`). Publish the config once
     fact has no value is left out, so keep each changeable value in a line of
     its own. Admin screens can call `Facts\FactManager`.
 
+18. `playbooks` and `capabilities.playbooks` (or `SMART_AI_PLAYBOOKS=true`):
+    status replies from the user's own records, such as a pending transfer.
+    Each playbook names a category, message patterns, a reply and outcome per
+    host status, and the texts; the keys are explained in the package config,
+    and `tests/Fixtures/maddoxpay-config.php` has a complete example.
+    - Try it first without `source`: the playbook's `samples` are served as
+      made-up records, marked "Sample data", to every logged-in user. In the
+      `production` environment they are never served.
+    - Then write a class implementing `Core\Contracts\RecordSource` and name
+      it in `source`. `recent()` and `find()` must only return records the user
+      may see, and details must be safe to display. Leave a detail null when it
+      is not known: the line that uses it is left out.
+    - Turn on `features.server_escalation`, so a ticket raised from a record
+      carries its facts (`EscalationRequest::$facts`).
+
+19. `retrieval` and `capabilities.faq_search` (or `SMART_AI_FAQ_SEARCH=true`):
+    FAQ answers found by meaning, through the `smart-ai-retrieval` service.
+    1. Start the service with calibrated thresholds (its README, "Golden set"
+       and "Calibrated thresholds into the service").
+    2. Set `SMART_AI_RETRIEVAL_URL` and `SMART_AI_RETRIEVAL_TOKEN` (the
+       service's `SERVICE_TOKEN`).
+    3. `php artisan smart-ai:import-faq FAQ.xlsx [--replace]`. First sheet, by
+       header: `question`, `answer_en`, and optionally `answer_hi`, `label_en`,
+       `label_hi` (short button texts). A last line "Also asked as: a; b; c" in
+       an answer becomes search phrasings. A sheet `Facts` (key, value) sets
+       facts that have no value yet.
+    4. `php artisan smart-ai:reindex`, also after every later change. It warns
+       when the service has no calibrated thresholds; do not go live then.
+    5. Turn the capability on.
+
+    If the service is down, messages are answered without it.
+
 The config is merged one level deep: a top-level key in your file replaces the
 package's value for that key entirely. The exception is `widget`, whose
 sections keep their defaults for keys you leave out.

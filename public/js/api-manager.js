@@ -15,6 +15,9 @@ class APIManager {
             escalate: config.endpoints?.escalate || '/smart-assistant/escalate',
             // Older published views have no notices endpoint: no notices are shown
             notices: config.endpoints?.notices || null,
+            openItems: (config.features?.playbooks && config.endpoints?.open_items) || null,
+            record: config.endpoints?.record || '/smart-assistant/record',
+            faq: config.endpoints?.faq || '/smart-assistant/faq',
             ticket: '/customer-support/raise/ticket'
         };
     }
@@ -121,6 +124,40 @@ class APIManager {
         }
     }
 
+    /**
+     * The user's records that still wait for something, as buttons
+     * (GET /smart-assistant/open-items). Any failure gives none.
+     * @returns {Promise<{title: string, actions: Array}>}
+     */
+    async fetchOpenItems() {
+        const none = { title: '', actions: [] };
+        if (!this.endpoints.openItems) return none;
+
+        try {
+            const url = this.endpoints.openItems + '?locale=' + encodeURIComponent(this.getLocale());
+            const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (!response.ok) return none;
+            const json = await response.json();
+            return { title: String(json.title || ''), actions: Array.isArray(json.actions) ? json.actions : [] };
+        } catch (e) {
+            return none;
+        }
+    }
+
+    /**
+     * Ask about a button the user picked.
+     * @param {string} id - record | faq
+     * @param {Object} values - What identifies it, e.g. {playbook, record} or {entry}
+     */
+    async sendPick(id, values) {
+        return this.postToAssistant(id === 'faq' ? this.endpoints.faq : this.endpoints.record, {
+            ...values,
+            page_url: window.location.href,
+            conversation_id: this.getConversationId(),
+            locale: this.getLocale()
+        });
+    }
+
     async postToAssistant(endpoint, payload) {
         try {
             const response = await fetch(endpoint, {
@@ -170,9 +207,9 @@ class APIManager {
 
     // legacy-host-start: MaddoxPay ticket endpoint and page identity fields, used while
     // features.server_escalation is off. Remove with the other legacy-host blocks.
-    async sendChatMessage(message, attachments = [], errorContext = null) {
+    async sendChatMessage(message, attachments = [], errorContext = null, about = null) {
         if (this.serverEscalation) {
-            return this.escalate(message, attachments, errorContext);
+            return this.escalate(message, attachments, errorContext, about);
         }
 
         try {
@@ -259,14 +296,19 @@ class APIManager {
     /**
      * Send a support request through the package endpoint. The server knows
      * who the user is from the session, so no identity fields are sent.
+     * @param {?{playbook: string, record: string}} about - The record it is about; the server adds its facts
      * Responses: {status: created|rejected|throttled|failed, message, reference, view_url}
      */
-    async escalate(message, attachments = [], errorContext = null) {
+    async escalate(message, attachments = [], errorContext = null, about = null) {
         try {
             const formData = new FormData();
             formData.append('message', message || '');
             if (errorContext) {
                 formData.append('error_context', errorContext);
+            }
+            if (about) {
+                formData.append('playbook', about.playbook);
+                formData.append('record', about.record);
             }
             formData.append('page_url', window.location.href);
             const conversationId = this.getConversationId();

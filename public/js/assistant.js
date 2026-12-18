@@ -34,7 +34,10 @@ class SmartAssistant {
 
     initEventListeners() {
         // Known issues are fetched each time the panel opens, so they stay current
-        document.addEventListener('smart-assistant:panel-opened', () => this.loadNotices());
+        document.addEventListener('smart-assistant:panel-opened', () => {
+            this.loadNotices();
+            this.loadOpenItems();
+        });
 
         // Reply language menu (rendered only when the host offers more than one language)
         const localeSelect = document.getElementById('sa-locale');
@@ -71,6 +74,53 @@ class SmartAssistant {
     async loadNotices() {
         const notices = await this.apiManager.fetchNotices();
         this.uiManager.renderNotices(notices);
+    }
+
+    /**
+     * Offer the user's open records, until the conversation has started.
+     */
+    async loadOpenItems() {
+        const { title, actions } = await this.apiManager.fetchOpenItems();
+        const started = this.uiManager.hasChatMessages();
+        this.uiManager.renderOpenItems(title, started ? [] : this.actionButtons(actions, { message: '', errorContext: null }));
+    }
+
+    /**
+     * The user picked one of their records, or an FAQ entry.
+     */
+    async handlePick(action) {
+        this.uiManager.startConversation();
+        this.uiManager.disableActionMessages();
+        this.uiManager.addChatMessage(action.label, true);
+        this.uiManager.showTypingIndicator();
+        this.uiManager.setStatus('Checking...');
+
+        const result = await this.apiManager.sendPick(action.id, action.id === 'faq'
+            ? { entry: action.entry }
+            : { playbook: action.playbook, record: action.record });
+
+        this.uiManager.hideTypingIndicator();
+
+        if (result.success && result.data) {
+            const bubble = this.renderResponse(result.data);
+            this.renderActions(result.data.actions, { message: action.label, errorContext: null }, bubble);
+            this.uiManager.setStatus('Ready to help');
+        } else {
+            this.showAssistantError(result);
+        }
+
+        this.uiManager.enableChatInput();
+    }
+
+    /**
+     * "Something else": let the user type. Nothing is sent.
+     */
+    handleOther(action) {
+        this.uiManager.startConversation();
+        this.uiManager.addChatMessage(action.label, true);
+        if (action.reply) this.uiManager.addChatMessage(action.reply, false);
+        this.uiManager.enableChatInput();
+        if (this.chatInput) this.chatInput.focus();
     }
 
     /**
@@ -212,18 +262,45 @@ class SmartAssistant {
      * @param {HTMLElement} [replyBubble] - The reply's bubble
      */
     renderActions(actions, pending, replyBubble) {
-        const escalate = (Array.isArray(actions) ? actions : [])
-            .find(action => action && action.type === 'action' && action.id === 'escalate');
-
-        if (!escalate) return;
+        const buttons = this.actionButtons(actions, pending);
+        if (!buttons.length) return;
 
         if (replyBubble) {
-            this.uiManager.appendActions(replyBubble, [
-                { label: escalate.label || 'Raise ticket', onClick: () => this.confirmEscalation(pending) }
-            ]);
+            this.uiManager.appendActions(replyBubble, buttons);
         } else {
-            this.offerEscalation(pending, escalate.label);
+            const escalate = actions.find(action => action && action.id === 'escalate');
+            if (escalate) this.offerEscalation(pending, escalate.label);
         }
+    }
+
+    /**
+     * Buttons for the actions this widget knows; others are ignored.
+     */
+    actionButtons(actions, pending) {
+        const buttons = [];
+
+        (Array.isArray(actions) ? actions : []).forEach(action => {
+            if (!action || action.type !== 'action') return;
+
+            if (action.id === 'escalate') {
+                // A ticket about a record names it; the server adds the verified facts
+                const about = action.playbook && action.record
+                    ? { playbook: action.playbook, record: action.record, summary: action.summary || '' }
+                    : null;
+                buttons.push({
+                    label: action.label || 'Raise ticket',
+                    onClick: () => this.confirmEscalation(about ? { ...pending, about } : pending)
+                });
+            } else if (action.id === 'record' && action.playbook && action.record && action.label) {
+                buttons.push({ label: action.label, onClick: () => this.handlePick(action) });
+            } else if (action.id === 'faq' && action.entry && action.label) {
+                buttons.push({ label: action.label, onClick: () => this.handlePick(action) });
+            } else if (action.id === 'other' && action.label) {
+                buttons.push({ label: action.label, secondary: true, onClick: () => this.handleOther(action) });
+            }
+        });
+
+        return buttons;
     }
 
     /**
@@ -247,7 +324,8 @@ class SmartAssistant {
         const lines = ['This will be sent to our support team:'];
 
         if (pending.errorContext) lines.push(`• Error: ${pending.errorContext}`);
-        if (pending.message) lines.push(`• Message: ${pending.message}`);
+        if (pending.about?.summary) lines.push(`• About: ${pending.about.summary}${this.apiManager.serverEscalation ? ', with its current status' : ''}`);
+        if (pending.message && pending.message !== pending.about?.summary) lines.push(`• Message: ${pending.message}`);
         if (files.length) lines.push(`• Attachments: ${files.length}`);
 
         const buttons = [
@@ -270,10 +348,17 @@ class SmartAssistant {
         this.uiManager.showTypingIndicator();
         this.uiManager.setStatus('Sending...');
 
+        // Without server escalation nothing can add the record's facts, so at least name it
+        const summary = this.apiManager.serverEscalation ? '' : (pending.about?.summary || '');
+        const message = summary && summary !== pending.message
+            ? `${pending.message || ''}\n(About: ${summary})`.trim()
+            : pending.message;
+
         const result = await this.apiManager.sendChatMessage(
-            pending.message,
+            message,
             this.filePreviewManager.getAttachments(),
-            pending.errorContext
+            pending.errorContext,
+            pending.about || null
         );
 
         this.uiManager.hideTypingIndicator();
@@ -302,6 +387,7 @@ class SmartAssistant {
      * @param {string} source - typed | suggestion
      */
     async handleTypedMessage(message, attachments, source = 'typed') {
+        this.uiManager.renderOpenItems('', []);
         this.uiManager.disableActionMessages();
         this.uiManager.addChatMessage(this.withAttachmentLabel(message), true);
         this.clearChatInput();

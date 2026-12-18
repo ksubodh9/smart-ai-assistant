@@ -85,21 +85,43 @@ class ResponseSerializer
             : [['type' => 'text', 'format' => 'basic', 'locale' => $answer['locale'], 'text' => $answer['text']]];
     }
 
+    /**
+     * Actions in wire format: texts in the reply language, and nothing a
+     * disabled capability would refuse.
+     *
+     * @param  list<array<string, mixed>>  $actions  See Resolution::$actions
+     */
+    public function actionList(array $actions, string $locale): array
+    {
+        $escalation = (bool) config('smart-ai-assistant.capabilities.escalation', true);
+        $list = [];
+
+        foreach ($actions as $action) {
+            if ($action['id'] === 'escalate' && !$escalation) {
+                continue;
+            }
+
+            $list[] = ['type' => 'action'] + array_map(
+                fn ($value) => is_array($value) ? ($this->locales->pick($value, $locale)['text'] ?? '') : $value,
+                $action,
+            ) + ($action['id'] === 'escalate' ? ['confirm' => true] : []);
+        }
+
+        return $list;
+    }
+
     private function actions(Resolution $resolution, StructuredProblem $problem, string $locale): array
     {
+        if ($resolution->actions !== []) {
+            return $this->actionList($resolution->actions, $locale);
+        }
+
         // A user who asked for a human still gets the button after a status notice
         $offer = in_array($resolution->outcome, self::ESCALATE_AFTER, true)
             || ($resolution->outcome === Resolution::NOTICE && $problem->intent === StructuredProblem::INTENT_REQUEST_HUMAN);
 
-        if (!$offer || !config('smart-ai-assistant.capabilities.escalation', true)) {
-            return [];
-        }
-
-        return [[
-            'type'    => 'action',
-            'id'      => 'escalate',
-            'label'   => $this->locales->pick($this->responses->answers('escalate_action'), $locale)['text'] ?? 'Raise ticket',
-            'confirm' => true,
-        ]];
+        return $offer
+            ? $this->actionList([['id' => 'escalate', 'label' => $this->responses->answers('escalate_action')]], $locale)
+            : [];
     }
 }

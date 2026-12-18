@@ -420,6 +420,50 @@ returns the active ones. They are used in two places:
 `NoticeFormatter` builds one paragraph per notice and language; a notice with
 no text in a language uses the default language's text.
 
+### FAQ search (`faq_search` capability)
+
+`Strategies\FaqSearchStrategy`, after the playbooks and before the input guard:
+the redacted message goes to `Core\Contracts\FaqSearch` (default
+`Faq\HttpFaqSearch`, over `Faq\RetrievalClient`), which returns a decision and
+entry ids. `answer` gives the stored answer of the first id, `ambiguous` a choice
+of buttons (outcome `choose`), anything else null. If the first id no longer
+exists the answer is dropped, not replaced by the second. A `request_human`
+message only gets `answer`, and keeps the escalate action; a `vague` one only gets
+the choice, even for `answer`. Greetings, noise and
+abuse are never sent.
+
+FAQ entries are rows of `smart_ai_error_definitions` with `meta.match = faq`
+(`Faq\FaqRepository`): `key_text` is the question, `meta.variants` the other
+phrasings, `meta.label` the button texts. `smart-ai:reindex` sends question and
+phrasings, never answers. `HttpFaqSearch` fails open and pauses for
+`retrieval.retry_after` seconds (cache) after a failure, reporting it once.
+
+`Http\PickResponder` answers picked buttons for `/record` and `/faq`.
+
+### Playbooks (`playbooks` capability)
+
+Status replies from the user's own records. `Playbooks\PlaybookRegistry` builds
+each config entry into a `Playbook`, with a host `Core\Contracts\RecordSource`
+(or `SampleRecordSource`: config `samples`, marked, never in production).
+`Playbooks\PlaybookResponder` is the only place that words a reply: the record's
+status picks text and outcome, `:detail` comes from the record and `{{key}}` from
+the facts, and a line with an unknown value is dropped. A status without a rule
+gets `record_unknown` and a ticket button.
+
+- `Strategies\PlaybookStrategy`, after the status notice and before the input
+  guard: `report_error` messages in the playbook's category that match one of its
+  patterns, and `vague` ones when there are open records. One record: its status.
+  Several: outcome `choose` with one button each (max 3). None, a typed reference
+  (entities) or a failing source: null, the next strategy runs.
+- `RecordController`: `GET /open-items` (open records when the widget opens;
+  stores nothing) and `POST /record` (a picked record; same reply format as
+  `/message`, guards do not run). Ids come from the browser, so `find()` checks
+  ownership; "not yours" and "does not exist" give the same `tool_not_found`.
+- Outcome `pending` sets the conversation status `pending`. `LoopGuard` skips
+  playbook replies: asking for a status again is not a loop.
+- `Resolution::$actions` carries the buttons (`record`, `other`, `escalate` with
+  playbook + record). `/escalate` re-reads the record and passes its facts on.
+
 ### Facts (`{{key}}` in answers)
 
 Values that change over time, in `smart_ai_facts` (`key`, `texts` per language,

@@ -35,6 +35,10 @@ return [
                 '/^(it\'?s? not working)[\s\!\.\?]*$/iu',
                 '/^(please help)[\s\!\.\?]*$/iu',
                 '/^(kuch gadbad hai|kaam nahi kar (pa )?raha( h(u|oo|ai))?)[\s\!\.\?]*$/iu',
+                // Says that something fails, not what ("error aa raha hai", "refund nahi aaya")
+                '/^(sir\s+|plz\s+|please\s+)?(koi\s+|kuch\s+|ek\s+|some\s+|an?\s+)?(error|eror|problem|issue|dikkat|samasya)\s+(is\s+)?(aa?\s*rah?[aie]|aat[aie]|ho\s*rah?[aie]|coming|showing)(\s+(hai|he|h))?[\s\!\.\?]*$/iu',
+                '/^(कोई\s+|कुछ\s+)?(एरर|समस्या|दिक्कत|प्रॉब्लम)\s+(आ|हो)\s+(रहा|रही)(\s+है)?[\s\!\.\?।]*$/iu',
+                '/^(mera\s+|my\s+)?refund\s+(nahi|nhi|nai|not)\s+(aaya|aya|mila|received|come)(\s+(hai|he|h))?[\s\!\.\?]*$/iu',
                 // Only a service name, optionally with "issue"/"not working" ("payout issue", "pan card")
                 '/^(sir\s+|plz\s+|please\s+)?(my\s+)?(pan(\s*card)?|nsdl|uti|aeps|pay\s*out|payment|settle?ment|settelment|withdraw(al)?|kyc|e-?kyc|m\s*-?atm|micro\s*atm|dmt|wallet|irctc|transaction|txn|service|id)?\s*(issue|issu|isu|problem|prob|error|fail(ed)?|not\s+work(ing)?(\s+this)?|no\s+work|ke\s+bare\s+me(in)?)?[\s\!\.\?]*$/iu',
             ],
@@ -114,7 +118,113 @@ return [
         ],
     ],
 
+    // Playbooks (capability 'playbooks'). SAMPLE VALUES: statuses, the 24-hour limit and the
+    // records are placeholders until the host's own RecordSource and approved wording replace them.
+    'playbooks' => [
+        'payout_pending' => [
+            'category' => 'PAYOUT',
+            'patterns' => [
+                '/\b(pending|process(ing)?|delay(ed)?|stuck|hold|fail(ed)?|status|when|where|not\s+(yet\s+)?(received|recived|credited|credit|come|reached)|nahi|nahin|nhi|nai|kab|kaha|kahan|atka|ruka)\b/iu',
+                '/(नहीं|नही|कब|कहां|कहाँ|पेंडिंग|लंबित|फेल|अटक|स्टेटस)/u',
+            ],
+            'recent_days' => 7,
+            'statuses' => [
+                'processing' => [
+                    'reply' => 'waiting', 'outcome' => 'pending', 'open' => true,
+                    'overdue' => ['minutes' => 1440, 'reply' => 'late', 'outcome' => 'unresolved'],
+                ],
+                'success'  => ['reply' => 'credited', 'outcome' => 'answered', 'ticket' => 'not_in_bank'],
+                'failed'   => ['reply' => 'returned', 'outcome' => 'answered'],
+                'declined' => ['reply' => 'returned', 'outcome' => 'answered'],
+            ],
+            'texts' => [
+                'label' => [
+                    'en'      => 'Payout :amount, :date',
+                    'hi'      => 'पेआउट :amount, :date',
+                    'hi-Latn' => 'Payout :amount, :date',
+                ],
+                'waiting' => [
+                    'en'      => "Your payout of **:amount** from :date is **still being processed**.\nIt usually reaches the bank within {{payout_credit_time}}.\nPlease do not send it again while it is processing.",
+                    'hi'      => ":date का आपका **:amount** का पेआउट **अभी प्रोसेस हो रहा है**।\nआम तौर पर यह {{payout_credit_time}} में बैंक पहुँच जाता है।\nप्रोसेस होने तक कृपया इसे दोबारा न भेजें।",
+                    'hi-Latn' => ":date ka aapka **:amount** ka payout **abhi process ho raha hai**.\nAam taur par yeh {{payout_credit_time}} mein bank pahunch jaata hai.\nProcess hone tak kripya ise dobara na bhejein.",
+                ],
+                'late' => [
+                    'en'      => "Your payout of **:amount** from :date is still being processed, and it is taking **longer than usual**.\nYou can send it to our support team with the button below. The payout details go with it, so you don't need to type them.",
+                    'hi'      => ":date का आपका **:amount** का पेआउट अभी प्रोसेस हो रहा है और इसमें **सामान्य से ज़्यादा समय** लग रहा है।\nनीचे दिए बटन से इसे हमारी सपोर्ट टीम को भेजें। पेआउट की जानकारी साथ जाएगी, आपको कुछ लिखना नहीं है।",
+                    'hi-Latn' => ":date ka aapka **:amount** ka payout abhi process ho raha hai aur ismein **normal se zyada samay** lag raha hai.\nNeeche diye button se ise hamari support team ko bhejein. Payout ki details saath jayengi, aapko kuch likhna nahi hai.",
+                ],
+                'credited' => [
+                    'en'      => "Your payout of **:amount** from :date was **sent to your bank successfully**.\nBank reference (UTR): :bank_reference\nYour bank can find it with this reference.",
+                    'hi'      => ":date का आपका **:amount** का पेआउट **सफलतापूर्वक बैंक को भेज दिया गया है**।\nबैंक रेफ़रेंस (UTR): :bank_reference\nआपका बैंक इस रेफ़रेंस से इसे ढूँढ सकता है।",
+                    'hi-Latn' => ":date ka aapka **:amount** ka payout **successfully bank ko bhej diya gaya hai**.\nBank reference (UTR): :bank_reference\nAapka bank is reference se ise dhoond sakta hai.",
+                ],
+                'not_in_bank' => [
+                    'en'      => 'Not in my bank',
+                    'hi'      => 'बैंक में नहीं आया',
+                    'hi-Latn' => 'Bank mein nahi aaya',
+                ],
+                'returned' => [
+                    'en'      => "Your payout of **:amount** from :date **did not go through**.\nThe amount is back in your wallet, refund reference :refund_reference.\nYou can check your wallet and try again.",
+                    'hi'      => ":date का आपका **:amount** का पेआउट **पूरा नहीं हुआ**।\nराशि आपके वॉलेट में वापस आ गई है, रिफ़ंड रेफ़रेंस :refund_reference।\nआप अपना वॉलेट देखकर फिर से कोशिश कर सकते हैं।",
+                    'hi-Latn' => ":date ka aapka **:amount** ka payout **poora nahi hua**.\nAmount aapke wallet mein wapas aa gaya hai, refund reference :refund_reference.\nAap apna wallet dekhkar phir se koshish kar sakte hain.",
+                ],
+            ],
+            'samples' => [
+                ['id' => 'SAMPLE-1', 'status' => 'processing', 'minutes_ago' => 90, 'details' => ['amount' => '₹5,000.00', 'bank_reference' => null]],
+                ['id' => 'SAMPLE-2', 'status' => 'processing', 'minutes_ago' => 2 * 1440, 'details' => ['amount' => '₹12,500.00', 'bank_reference' => null]],
+                ['id' => 'SAMPLE-3', 'status' => 'success', 'minutes_ago' => 1500, 'details' => ['amount' => '₹2,000.00', 'bank_reference' => 'SAMPLEUTR0003']],
+                ['id' => 'SAMPLE-4', 'status' => 'failed', 'minutes_ago' => 3 * 1440, 'details' => ['amount' => '₹750.00', 'refund_reference' => 'SAMPLEREFUND0004']],
+                ['id' => 'SAMPLE-5', 'status' => 'on_hold', 'minutes_ago' => 4 * 1440, 'details' => ['amount' => '₹900.00']],
+            ],
+        ],
+    ],
+
     'responses' => [
+        'faq_choose' => [
+            'en'      => 'Is it one of these?',
+            'hi'      => 'क्या समस्या इनमें से कोई है?',
+            'hi-Latn' => 'Kya problem inmein se koi hai?',
+        ],
+        'faq_not_meant' => [
+            'en'      => 'Not what you meant?',
+            'hi'      => 'यह मेरा सवाल नहीं था',
+            'hi-Latn' => 'Yeh mera sawaal nahi tha',
+        ],
+        'faq_not_meant_reply' => [
+            'en'      => 'Okay. Please describe the problem in other words, or tell me the exact message you see.',
+            'hi'      => 'ठीक है। कृपया समस्या को दूसरे शब्दों में बताइए, या स्क्रीन पर दिख रहा संदेश लिखिए।',
+            'hi-Latn' => 'Theek hai. Kripya problem ko doosre shabdon mein bataiye, ya screen par dikh raha message likhiye.',
+        ],
+        'open_items' => [
+            'en'      => 'Is it about one of these?',
+            'hi'      => 'क्या यह इनमें से किसी के बारे में है?',
+            'hi-Latn' => 'Kya yeh inmein se kisi ke baare mein hai?',
+        ],
+        'record_choose' => [
+            'en'      => 'Which one do you mean?',
+            'hi'      => 'आप किसके बारे में पूछ रहे हैं?',
+            'hi-Latn' => 'Aap kiske baare mein pooch rahe hain?',
+        ],
+        'something_else' => [
+            'en'      => 'Something else',
+            'hi'      => 'कुछ और',
+            'hi-Latn' => 'Kuch aur',
+        ],
+        'something_else_reply' => [
+            'en'      => 'Okay. Please tell me what the problem is.',
+            'hi'      => 'ठीक है। कृपया अपनी समस्या बताइए।',
+            'hi-Latn' => 'Theek hai. Kripya apni samasya bataiye.',
+        ],
+        'record_unknown' => [
+            'en'      => "I can see this record, but I can't tell you more about it. Our support team can check it for you.",
+            'hi'      => 'यह रिकॉर्ड मिल गया है, लेकिन इसके बारे में मैं और नहीं बता सकती। हमारी सपोर्ट टीम इसे जाँच सकती है।',
+            'hi-Latn' => 'Yeh record mil gaya hai, lekin iske baare mein main aur nahi bata sakti. Hamari support team ise check kar sakti hai.',
+        ],
+        'record_sample' => [
+            'en'      => '(Sample data, not a real record)',
+            'hi'      => '(नमूना डेटा, असली रिकॉर्ड नहीं)',
+            'hi-Latn' => '(Sample data, asli record nahi)',
+        ],
         'empty' => [
             'en'      => 'Please type your question.',
             'hi'      => 'कृपया अपना सवाल लिखिए।',

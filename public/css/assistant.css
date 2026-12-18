@@ -248,6 +248,26 @@
     text-align: left;
 }
 
+/* The user's open records (playbooks), under the welcome text */
+#sa-open-items[hidden] {
+    display: none;
+}
+
+#sa-open-items {
+    margin-bottom: 16px;
+}
+
+.sa-open-items-title {
+    color: #2d3748;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#sa-open-items .sa-chat-actions {
+    align-items: stretch;
+    flex-direction: column;
+}
+
 #sa-welcome-message {
     text-align: center;
     padding: 30px 20px;
@@ -428,6 +448,12 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 10px;
+}
+
+/* Long button texts (FAQ questions) wrap instead of overflowing */
+.sa-chat-actions .sa-action-btn {
+    max-width: 100%;
+    text-align: left;
 }
 
 .sa-action-btn {

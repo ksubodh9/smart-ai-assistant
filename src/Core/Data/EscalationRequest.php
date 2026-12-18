@@ -20,6 +20,8 @@ final class EscalationRequest
      * @param  list<UploadedFile>  $attachments  Already validated against config('escalation.attachments')
      * @param  list<string>  $domains  Host tags detected in the texts, e.g. ['PAYMENTS']
      * @param  int|null  $conversationId  The assistant conversation the request was raised from
+     * @param  array<string, string>  $facts  Verified facts about the record the request is about (label => value),
+     *         read on the server; empty when it is not about a record
      */
     public function __construct(
         public readonly UserContext $user,
@@ -29,6 +31,7 @@ final class EscalationRequest
         public readonly array $attachments = [],
         public readonly array $domains = [],
         public readonly ?int $conversationId = null,
+        public readonly array $facts = [],
     ) {
     }
 }

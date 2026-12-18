@@ -59,7 +59,7 @@ class FactRenderer
     {
         $lines = [];
 
-        foreach (preg_split('/\R/', $text) as $line) {
+        foreach (preg_split('/\r\n|\n|\r/', $text) as $line) {
             $complete = true;
 
             $filled = preg_replace_callback(self::PLACEHOLDER, function ($match) use ($facts, $locale, &$complete) {

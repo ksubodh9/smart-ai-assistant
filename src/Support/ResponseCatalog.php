@@ -34,6 +34,29 @@ class ResponseCatalog
         // A data tool failed
         'tool_failed' => ['en' => "I couldn't check that right now. Please try again in a few minutes."],
 
+        // FAQ search: several entries may answer the message
+        'faq_choose' => ['en' => 'Is it one of these?'],
+
+        // The button under an answer found by the FAQ search, and the reply to it
+        'faq_not_meant'       => ['en' => 'Not what you meant?'],
+        'faq_not_meant_reply' => ['en' => 'Okay. Please describe the problem in other words, or tell me the exact message you see.'],
+
+        // Playbooks: shown above the user's open records when the widget opens
+        'open_items' => ['en' => 'Is it about one of these?'],
+
+        // Several records fit the message
+        'record_choose' => ['en' => 'Which one do you mean?'],
+
+        // The button for none of them, and the reply to it
+        'something_else'       => ['en' => 'Something else'],
+        'something_else_reply' => ['en' => 'Okay. Please tell me what the problem is.'],
+
+        // A record whose status has no reply in its playbook
+        'record_unknown' => ['en' => "I can see this record, but I can't tell you more about it. Our support team can check it for you."],
+
+        // Added to replies from Playbooks\SampleRecordSource
+        'record_sample' => ['en' => '(Sample data, not a real record)'],
+
         // Line under an answer written from documents (:titles = their titles);
         // shown with documents.answers.show_sources
         'document_sources' => ['en' => 'Source: :titles'],

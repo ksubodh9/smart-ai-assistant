@@ -156,6 +156,11 @@ return [
         // Known issues per service (status_notices below): shown when the
         // widget opens and as the reply to a message about that service
         'status_notices' => env('SMART_AI_STATUS_NOTICES', true),
+        // Status of the user's own records (playbooks below), in replies and
+        // when the widget opens
+        'playbooks' => env('SMART_AI_PLAYBOOKS', false),
+        // FAQ answers found by meaning, through the service under 'retrieval'
+        'faq_search' => env('SMART_AI_FAQ_SEARCH', false),
     ],
 
     // Known issues per service (an outage, a slow operator), posted with
@@ -188,6 +193,55 @@ return [
         'max_length' => 500,
     ],
 
+    // The service that finds FAQ entries by meaning (smart-ai-retrieval). It
+    // gets redacted text and returns ids; the answers stay here. Entries come
+    // from smart-ai:import-faq; smart-ai:reindex sends them to the service.
+    'retrieval' => [
+        // Class implementing Subodh\SmartAiAssistant\Core\Contracts\FaqSearch
+        'search' => \Subodh\SmartAiAssistant\Faq\HttpFaqSearch::class,
+
+        'url'   => env('SMART_AI_RETRIEVAL_URL', 'http://127.0.0.1:8001'),
+        'token' => env('SMART_AI_RETRIEVAL_TOKEN'),
+
+        // Seconds a user's message waits for the service
+        'timeout'         => 1.5,
+        'connect_timeout' => 0.5,
+
+        // After a failure the service is left alone for this many seconds and
+        // messages are answered without it
+        'retry_after' => 30,
+
+        // Most entries offered as "Is it one of these?"
+        'choices' => 3,
+
+        // Seconds smart-ai:reindex may take
+        'index_timeout' => 120,
+    ],
+
+    // What to say about the user's own records (a transfer, an application), by
+    // status. Name => playbook:
+    //   category:    tag from understanding.categories the message must have
+    //   patterns:    regexes (use /iu); one must match, except for vague
+    //                messages, which get the open records if there are any
+    //   source:      class implementing Core\Contracts\RecordSource. Without it
+    //                Playbooks\SampleRecordSource serves 'samples' (a list of
+    //                id, status, minutes_ago, details); never in production
+    //   recent_days: how far back finished records are offered (default 7)
+    //   statuses:    host status => reply (a key of 'texts'), outcome (pending,
+    //                answered, unresolved = offers a ticket), and optionally
+    //                open (true: offered when the widget opens), ticket (a key of
+    //                'texts': label of a ticket button), and overdue (minutes,
+    //                reply, outcome) used once the record is that old
+    //   texts:       key => text per language. 'label' is the button of a record.
+    //                :date and the record's details (:amount) are filled in, and
+    //                {{key}} from the facts; a line with an unknown value is left out
+    'playbooks' => [],
+
+    // Open records offered when the widget opens (playbooks with open statuses)
+    'open_items' => [
+        'max_shown' => 3,
+    ],
+
     // Host DataTool classes (Subodh\SmartAiAssistant\Core\Contracts\DataTool),
     // tried in order. A tool runs for a logged-in user when every argument in
     // its argumentSchema() was found by understanding.entities, and only after
@@ -200,6 +254,10 @@ return [
         'strategies' => [
             // Before the input guard, so "<service> not working" gets the notice too
             \Subodh\SmartAiAssistant\Strategies\StatusNoticeStrategy::class,
+            // Before the input guard, so "<service> issue" shows the user's open records
+            \Subodh\SmartAiAssistant\Strategies\PlaybookStrategy::class,
+            // Before the guard and escalation, whose patterns also catch FAQ questions
+            \Subodh\SmartAiAssistant\Strategies\FaqSearchStrategy::class,
             \Subodh\SmartAiAssistant\Strategies\InputGuardStrategy::class,
             \Subodh\SmartAiAssistant\Strategies\ExplicitEscalationStrategy::class,
             \Subodh\SmartAiAssistant\Strategies\DataToolStrategy::class,

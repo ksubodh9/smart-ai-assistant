@@ -12,7 +12,8 @@ use Subodh\SmartAiAssistant\Support\ResponseCatalog;
  * "Never loop": if an answer would be identical to the previous one, exit
  * cleanly instead. The memory is cleared on exit, so asking a third time
  * gets the answer again. Document answers count as identical when they
- * come from the same passages.
+ * come from the same passages. Playbook replies are exempt: asking again for
+ * the status of a record is a fair question, even when it has not changed.
  */
 class LoopGuard implements ResolutionGuard
 {
@@ -24,7 +25,7 @@ class LoopGuard implements ResolutionGuard
 
     public function apply(Resolution $resolution, StructuredProblem $problem, ConversationContext $context): Resolution
     {
-        if (!in_array($resolution->outcome, [Resolution::ANSWERED, Resolution::UNRESOLVED], true)) {
+        if (!in_array($resolution->outcome, [Resolution::ANSWERED, Resolution::UNRESOLVED], true) || isset($resolution->provenance['playbook'])) {
             return $resolution;
         }
 

@@ -28,10 +28,12 @@ class EloquentConversationStore implements ConversationStore
     public const STATUS_RESOLVED = 'resolved';
     public const STATUS_UNRESOLVED = 'unresolved';
     public const STATUS_ESCALATED = 'escalated';
+    public const STATUS_PENDING = 'pending';
 
     private const STATUS_BY_OUTCOME = [
         Resolution::ANSWERED   => self::STATUS_RESOLVED,
         Resolution::UNRESOLVED => self::STATUS_UNRESOLVED,
+        Resolution::PENDING    => self::STATUS_PENDING,
     ];
 
     /** @var array<int, Conversation> Conversations opened in this request */
@@ -100,7 +102,7 @@ class EloquentConversationStore implements ConversationStore
                 'input_type'       => $inputType,
                 'category'         => $category,
                 'matched_error_id' => $resolution->provenance['knowledge_id'] ?? null,
-            ] + array_intersect_key($resolution->provenance, array_flip(['tool', 'documents', 'passages', 'notices'])),
+            ] + array_intersect_key($resolution->provenance, array_flip(['tool', 'documents', 'passages', 'notices', 'playbook', 'record', 'status', 'candidates'])),
         ]);
 
         // An escalated conversation stays escalated
@@ -128,7 +130,7 @@ class EloquentConversationStore implements ConversationStore
                 'error_context' => $request->errorContext !== null ? $this->redactor->redact($request->errorContext) : null,
                 'attachments'   => count($request->attachments),
                 'page_url'      => $request->pageUrl !== null ? $this->redactor->redact($request->pageUrl) : null,
-            ],
+            ] + ($request->facts !== [] ? ['facts' => $request->facts] : []),
         ]);
 
         Message::create([

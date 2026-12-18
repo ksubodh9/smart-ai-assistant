@@ -460,6 +460,41 @@ class UIManager {
         container.hidden = container.childElementCount === 0;
     }
 
+    /**
+     * The user's open records, as buttons above the chat.
+     * @param {Array<{label: string, secondary?: boolean, onClick: Function}>} buttons - Empty: hide the section
+     */
+    renderOpenItems(title, buttons) {
+        // Older published views have no container: the records are still offered when the user asks
+        const container = document.getElementById('sa-open-items');
+        if (!container) return;
+
+        container.replaceChildren();
+        container.hidden = buttons.length === 0;
+        if (!buttons.length) return;
+
+        const heading = document.createElement('div');
+        heading.id = 'sa-open-items-title';
+        heading.className = 'sa-open-items-title';
+        heading.textContent = title;
+        container.appendChild(heading);
+        this.appendActions(container, buttons);
+    }
+
+    hasChatMessages() {
+        return Boolean(this.chatContainer?.childElementCount);
+    }
+
+    /**
+     * Clear what is only shown before the first message.
+     */
+    startConversation() {
+        this.renderOpenItems('', []);
+        if (this.welcomeMessage) {
+            this.welcomeMessage.style.display = 'none';
+        }
+    }
+
     clearChatMessages() {
         if (this.chatContainer) {
             this.chatContainer.innerHTML = '';
@@ -589,10 +624,13 @@ class UIManager {
             const contentArea = this.chatContainer.closest('.sa-content') || this.chatContainer.parentElement;
             if (contentArea) {
                 setTimeout(() => {
-                    contentArea.scrollTo({
-                        top: contentArea.scrollHeight,
-                        behavior: 'smooth'
-                    });
+                    // A message longer than the panel is shown from its start
+                    const last = this.chatContainer.lastElementChild;
+                    const isLong = last && last.offsetHeight > contentArea.clientHeight;
+                    const start = isLong
+                        ? contentArea.scrollTop + last.getBoundingClientRect().top - contentArea.getBoundingClientRect().top - 8
+                        : contentArea.scrollHeight;
+                    contentArea.scrollTo({ top: start, behavior: 'smooth' });
                 }, 50);
             }
         }

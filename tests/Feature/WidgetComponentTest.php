@@ -97,8 +97,11 @@ class WidgetComponentTest extends TestCase
             'message'  => '/smart-assistant/message',
             'escalate' => '/smart-assistant/escalate',
             'notices'  => '/smart-assistant/notices',
+            'open_items' => '/smart-assistant/open-items',
+            'record'   => '/smart-assistant/record',
+            'faq'      => '/smart-assistant/faq',
         ], $config['endpoints']);
-        $this->assertSame(['server_escalation' => true, 'resolve_typed_messages' => false], $config['features']);
+        $this->assertSame(['playbooks' => false, 'server_escalation' => true, 'resolve_typed_messages' => false], $config['features']);
         $this->assertSame(WidgetConfig::DEFAULTS['features'], $config['widget']['features']);
         $this->assertSame(WidgetConfig::DEFAULTS['page_scan'], $config['widget']['page_scan']);
     }

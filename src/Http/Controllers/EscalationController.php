@@ -11,8 +11,11 @@ use Subodh\SmartAiAssistant\Core\Contracts\UserContextResolver;
 use Subodh\SmartAiAssistant\Core\Data\EscalationRequest;
 use Subodh\SmartAiAssistant\Core\Data\EscalationResult;
 use Subodh\SmartAiAssistant\Core\Data\IncomingMessage;
+use Subodh\SmartAiAssistant\Playbooks\PlaybookRegistry;
+use Subodh\SmartAiAssistant\Playbooks\PlaybookResponder;
 use Subodh\SmartAiAssistant\Support\Locales;
 use Subodh\SmartAiAssistant\Support\ResponseCatalog;
+use Throwable;
 
 class EscalationController extends Controller
 {
@@ -32,6 +35,8 @@ class EscalationController extends Controller
      *   - page_url (string, optional)
      *   - attachments[] (files, optional)
      *   - conversation_id (int, optional): the chat the request comes from
+     *   - playbook, record (strings, optional): the record it is about; its facts are
+     *     read here for this user and go with the request
      *
      * Identity comes from the UserContextResolver only; identity fields in the
      * payload are ignored.
@@ -44,6 +49,8 @@ class EscalationController extends Controller
         ConversationStore $conversations,
         ResponseCatalog $responses,
         Locales $locales,
+        PlaybookRegistry $playbooks,
+        PlaybookResponder $responder,
     ) {
         $user = $users->resolve($request);
 
@@ -62,6 +69,8 @@ class EscalationController extends Controller
             'error_context' => 'nullable|string|max:1000',
             'page_url'      => 'nullable|string|max:2048',
             'conversation_id' => 'nullable|integer',
+            'playbook'      => 'nullable|string|max:64',
+            'record'        => 'nullable|string|max:100|required_with:playbook',
             'attachments'   =>'nullable|array|max:' . (int) ($attachments['max_files'] ?? 2),
             'attachments.*' => 'file|mimes:' . implode(',', $attachments['mimes'] ?? ['jpg', 'jpeg', 'png', 'pdf'])
                 . '|max:' . (int) ($attachments['max_kb'] ?? 2048),
@@ -89,14 +98,30 @@ class EscalationController extends Controller
             $pageUrl,
         );
 
+        $facts = [];
+
+        try {
+            $playbook = isset($validated['playbook']) ? $playbooks->get($validated['playbook']) : null;
+            $record = $playbook?->source->find($user, $validated['record']);
+            $facts = $record !== null ? $responder->ticketFacts($playbook, $record) : [];
+        } catch (Throwable $e) {
+            report($e); // the request still goes through, without the facts
+        }
+
+        // Channels written before $facts existed still get them, as the context of the request
+        if ($facts !== [] && $errorContext === null) {
+            $errorContext = implode('; ', array_map(fn ($label, $value) => "{$label}: {$value}", array_keys($facts), $facts));
+        }
+
         $escalation = new EscalationRequest(
             user: $user,
             message: $message,
             errorContext: $errorContext,
             pageUrl: $pageUrl,
             attachments: array_values($request->file('attachments', [])),
-            domains: $problem->domains,
+            domains: isset($playbook) && $facts !== [] ? [$playbook->category()] : $problem->domains,
             conversationId: $conversationId,
+            facts: $facts,
         );
 
         $result = $channel->escalate($escalation);

@@ -22,8 +22,12 @@
             'message'  => route('smart-assistant.message', [], false),
             'escalate' => route('smart-assistant.escalate', [], false),
             'notices'  => route('smart-assistant.notices', [], false),
+            'open_items' => route('smart-assistant.open-items', [], false),
+            'record'   => route('smart-assistant.record', [], false),
+            'faq'      => route('smart-assistant.faq', [], false),
         ],
         'features' => [
+            'playbooks'              => (bool) config('smart-ai-assistant.capabilities.playbooks'),
             'server_escalation'      => $saServerEscalation,
             'resolve_typed_messages' => $saResolveTyped,
         ],
@@ -84,6 +88,9 @@
                     </div>
                 @endif
             </div>
+
+            <!-- The user's open records (playbooks), filled when the panel opens -->
+            <div id="sa-open-items" role="group" aria-labelledby="sa-open-items-title" hidden></div>
 
             <!-- Status Text -->
             <div id="smart-assistant-status"></div>

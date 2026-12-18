@@ -29,6 +29,30 @@ All notable changes to the Smart AI Assistant package will be documented in this
     lists such facts. An answer with no lines left counts as not found.
   - Answers without `{{...}}` are unchanged and need no extra query. Documents are not affected.
 
+- **FAQ search** (capability `faq_search`, off by default): FAQ answers found by meaning through the
+  retrieval service (`smart-ai-retrieval`). It gets redacted text and returns entry ids only.
+  - Confident match: the stored answer, with "Not what you meant?". Unsure: "Is it one of these?" with
+    buttons (`POST /smart-assistant/faq`). No match: the other strategies, as before.
+  - A message the interpreter calls vague always gets the choice, never an answer.
+  - `FaqSearchStrategy` runs before the input guard and escalation: questions their patterns also
+    catch ("my cancelled ticket refund") are answered, keeping the ticket button.
+  - `smart-ai:import-faq <file>` loads questions, answers, other phrasings ("Also asked as:" line),
+    button labels and first fact values; `smart-ai:reindex` sends the entries to the service.
+  - Fails open: after an error or timeout (1.5 s) the service is skipped for 30 s.
+- Widget: a reply longer than the panel is shown from its start, not its end.
+- **Playbooks** (capability `playbooks`, off by default): status replies from the user's own records,
+  without asking for a reference number.
+  - When the widget opens, records still waiting for something are offered as buttons
+    (`GET /smart-assistant/open-items`); picking one asks `POST /smart-assistant/record`.
+  - A message about such a record ("payment not received") gets its status, or a choice when several
+    fit. New strategy `PlaybookStrategy` (right after `StatusNoticeStrategy`).
+  - Config `playbooks`: host status => reply, outcome, overdue rule. A status without a rule, or a
+    value that is not known, is never guessed. New conversation status `pending`.
+  - A ticket raised from a record carries its facts, read on the server: `EscalationRequest::$facts`,
+    and also the error context, so existing channels show them. Needs `features.server_escalation`.
+  - Hosts implement `Core\Contracts\RecordSource`. Until then `Playbooks\SampleRecordSource` serves
+    made-up records, marked as such and never in production.
+
 ### Host upgrade steps
 1. `php artisan migrate`, then set the facts your answers use (`smart-ai:fact check`)
 2. In the published config (merge by hand, never force-publish): add
@@ -36,7 +60,15 @@ All notable changes to the Smart AI Assistant package will be documented in this
    `'status_notices' => env('SMART_AI_STATUS_NOTICES', true)` to `capabilities`, and the
    `status_notices` block. Optional: Hindi / Hinglish texts for `responses.status_notice`
    and `responses.status_notice_reply`.
-3. Republish assets (`vendor:publish --tag=smart-ai-assistant-assets --force`) and hard-refresh.
+3. Playbooks: add `'playbooks' => env('SMART_AI_PLAYBOOKS', false)` to `capabilities` and a `playbooks`
+   block (README, step 18). If your config lists `resolution.strategies`, add `PlaybookStrategy::class`
+   right after `StatusNoticeStrategy::class`.
+4. FAQ search: add `'faq_search' => env('SMART_AI_FAQ_SEARCH', false)` to `capabilities`, then README,
+   step 19. If your config lists `resolution.strategies`, add `FaqSearchStrategy::class` right after
+   `PlaybookStrategy::class`. Add patterns for messages that say only that something fails ("error aa
+   raha hai") to `understanding.patterns.vague`; `tests/Fixtures/maddoxpay-config.php` has three.
+   They also apply with FAQ search off: such messages then get the clarifying question.
+5. Republish assets (`vendor:publish --tag=smart-ai-assistant-assets --force`) and hard-refresh.
 
 ---
 

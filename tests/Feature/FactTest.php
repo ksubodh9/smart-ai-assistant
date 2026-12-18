@@ -80,6 +80,15 @@ class FactTest extends TestCase
         $this->ask(['locale' => 'en'])->assertJsonPath('blocks.0.text', 'Fee: no fee, mail help@example.com');
     }
 
+    public function test_hindi_letters_survive_the_line_handling(): void
+    {
+        // अ ends in byte 0x85, which a byte-wise \R takes for a line break
+        $this->answer('x', "अभी अपना शुल्क: {{form_fee}}\nऔर अंत");
+        $this->facts()->set('form_fee', ['en' => '₹10']);
+
+        $this->ask(['locale' => 'hi'])->assertJsonPath('blocks.0.text', "अभी अपना शुल्क: ₹10\nऔर अंत");
+    }
+
     public function test_answers_without_placeholders_do_not_query_facts(): void
     {
         $this->answer('Nothing to fill in.');

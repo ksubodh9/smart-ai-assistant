@@ -10,6 +10,8 @@ final class IncomingMessage
     public const SOURCE_TYPED = 'typed';
     public const SOURCE_PAGE_ERROR = 'page_error';
     public const SOURCE_SUGGESTION = 'suggestion';
+    // A button (a record, an FAQ entry); the text is the button's label
+    public const SOURCE_PICKED = 'picked';
 
     /**
      * @param  string|null  $pageUrl  Path only; query strings are stripped before this point

@@ -3,8 +3,10 @@
 use Illuminate\Support\Facades\Route;
 use Subodh\SmartAiAssistant\Http\Controllers\ErrorHelpController;
 use Subodh\SmartAiAssistant\Http\Controllers\EscalationController;
+use Subodh\SmartAiAssistant\Http\Controllers\FaqController;
 use Subodh\SmartAiAssistant\Http\Controllers\MessageController;
 use Subodh\SmartAiAssistant\Http\Controllers\NoticeController;
+use Subodh\SmartAiAssistant\Http\Controllers\RecordController;
 
 Route::group([
     'prefix' => 'smart-assistant',
@@ -18,4 +20,7 @@ Route::group([
     Route::post('/message', [MessageController::class, 'store'])->name('smart-assistant.message');
     Route::post('/escalate', [EscalationController::class, 'store'])->name('smart-assistant.escalate');
     Route::get('/notices', [NoticeController::class, 'index'])->name('smart-assistant.notices');
+    Route::get('/open-items', [RecordController::class, 'index'])->name('smart-assistant.open-items');
+    Route::post('/record', [RecordController::class, 'show'])->name('smart-assistant.record');
+    Route::post('/faq', [FaqController::class, 'show'])->name('smart-assistant.faq');
 });
