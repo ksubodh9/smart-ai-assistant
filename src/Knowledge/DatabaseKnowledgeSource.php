@@ -13,7 +13,8 @@ use Subodh\SmartAiAssistant\Models\ErrorDefinition;
  * Knowledge from the smart_ai_error_definitions table.
  *
  * An entry matches when its key_text appears anywhere in the message
- * (case-insensitive). Only entries for the configured service are searched.
+ * (case-insensitive, any amount of white space). The longest match wins: the
+ * full error text says more than one word of it. Only entries for the configured service are searched.
  */
 class DatabaseKnowledgeSource implements KnowledgeSource
 {
@@ -34,6 +35,8 @@ class DatabaseKnowledgeSource implements KnowledgeSource
 
     private function findDefinition(string $text): ?ErrorDefinition
     {
+        $text = $this->squish($text);
+
         if ($text === '') {
             return null;
         }
@@ -41,12 +44,15 @@ class DatabaseKnowledgeSource implements KnowledgeSource
         // First try a case-insensitive LIKE query where the key_text appears anywhere.
         // "%" and "_" in key_text are escaped, so they match literally.
         $query = $this->textEntries();
-        $escapedKey = "REPLACE(REPLACE(REPLACE(LOWER(key_text), '!', '!!'), '%', '!%'), '_', '!_')";
+        // Browsers show a run of spaces as one, so an imported key may have more than the message
+        $key = "REPLACE(REPLACE(TRIM(key_text), '  ', ' '), '  ', ' ')";
+        $escapedKey = "REPLACE(REPLACE(REPLACE(LOWER({$key}), '!', '!!'), '%', '!%'), '_', '!_')";
         $pattern = $query->getConnection()->getDriverName() === 'sqlite'
             ? "'%' || {$escapedKey} || '%'"
             : "CONCAT('%', {$escapedKey}, '%')";
 
         $definition = $query->whereRaw("LOWER(?) LIKE {$pattern} ESCAPE '!'", [$text])
+            ->orderByRaw('LENGTH(key_text) DESC')
             ->orderBy('id')
             ->first();
 
@@ -60,15 +66,21 @@ class DatabaseKnowledgeSource implements KnowledgeSource
         $candidates = $this->textEntries()
             ->orderBy('id')
             ->limit(self::FALLBACK_LIMIT)
-            ->get();
+            ->get()
+            ->sortByDesc(fn (ErrorDefinition $entry) => mb_strlen($entry->key_text));
 
         foreach ($candidates as $candidate) {
-            if (Str::contains($lowerText, Str::lower($candidate->key_text))) {
+            if (Str::contains($lowerText, Str::lower($this->squish($candidate->key_text)))) {
                 return $candidate;
             }
         }
 
         return null;
+    }
+
+    private function squish(string $text): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
     }
 
     /**

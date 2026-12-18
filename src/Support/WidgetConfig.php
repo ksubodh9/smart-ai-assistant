@@ -110,6 +110,18 @@ class WidgetConfig
         ];
     }
 
+    /**
+     * URL of a published file. It changes when the file does, so browsers
+     * never run a script from an earlier release.
+     */
+    public function asset(string $path): string
+    {
+        $path = 'vendor/smart-ai-assistant/' . $path;
+        $hash = is_file(public_path($path)) ? hash_file('crc32b', public_path($path)) : null;
+
+        return asset($path) . ($hash ? '?v=' . $hash : '');
+    }
+
     private function hex(string $key): string
     {
         $value = (string) $this->settings['branding'][$key];

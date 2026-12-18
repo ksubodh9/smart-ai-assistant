@@ -438,6 +438,12 @@ phrasings, `meta.label` the button texts. `smart-ai:reindex` sends question and
 phrasings, never answers. `HttpFaqSearch` fails open and pauses for
 `retrieval.retry_after` seconds (cache) after a failure, reporting it once.
 
+Before the search, `FaqRepository::contained()` looks for an entry whose question
+or phrasing stands word for word in the message (longest wins; one shared by two
+entries does not decide). Errors clicked on the page need a phrasing of 2+ words,
+typed text 3+, or a phrasing that is the whole message. So add the exact error
+texts as phrasings.
+
 `Http\PickResponder` answers picked buttons for `/record` and `/faq`.
 
 ### Playbooks (`playbooks` capability)

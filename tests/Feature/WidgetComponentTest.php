@@ -3,6 +3,7 @@
 namespace Subodh\SmartAiAssistant\Tests\Feature;
 
 use Cartalyst\Sentinel\Laravel\Facades\Sentinel;
+use Illuminate\Support\Facades\File;
 use Subodh\SmartAiAssistant\Support\WidgetConfig;
 use Subodh\SmartAiAssistant\Tests\TestCase;
 
@@ -202,6 +203,27 @@ class WidgetComponentTest extends TestCase
                 'vendor/smart-ai-assistant/js/vendor/html2canvas.min.js',
                 'vendor/smart-ai-assistant/js/ui-manager.js',
             ], false);
+    }
+
+    public function test_a_changed_script_gets_a_new_url(): void
+    {
+        $file = public_path('vendor/smart-ai-assistant/js/assistant.js');
+        File::ensureDirectoryExists(dirname($file));
+
+        try {
+            $urls = array_map(function (string $content) use ($file) {
+                File::put($file, $content);
+                preg_match('~js/assistant\.js\?v=(\w+)"~', (string) $this->blade('<x-smart-assistant-widget />'), $match);
+
+                return $match[1] ?? null;
+            }, ['old', 'new', 'old']);
+        } finally {
+            File::deleteDirectory(public_path('vendor/smart-ai-assistant'));
+        }
+
+        $this->assertNotNull($urls[0]);
+        $this->assertNotSame($urls[0], $urls[1]);
+        $this->assertSame($urls[0], $urls[2]);
     }
 
     public function test_the_widget_loads_no_third_party_scripts(): void

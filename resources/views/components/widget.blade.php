@@ -172,21 +172,21 @@
 </div>
 
 <!-- Load CSS -->
-<link rel="stylesheet" href="{{ asset('vendor/smart-ai-assistant/css/assistant.css') }}">
+<link rel="stylesheet" href="{{ $saWidget->asset('css/assistant.css') }}">
 <!-- Brand colours from config (after the stylesheet, so they override its defaults) -->
 <style>:root { @foreach($saWidget->cssVariables() as $saName => $saValue){{ $saName }}: {{ $saValue }}; @endforeach}</style>
 
 @if($saWidget->feature('screenshot'))
 <!-- Load html2canvas 1.4.1 (MIT) for screenshot capture; bundled, not loaded from a CDN -->
-<script src="{{ asset('vendor/smart-ai-assistant/js/vendor/html2canvas.min.js') }}"></script>
+<script src="{{ $saWidget->asset('js/vendor/html2canvas.min.js') }}"></script>
 @endif
 
 <!-- Load JavaScript Modules -->
-<script src="{{ asset('vendor/smart-ai-assistant/js/ui-manager.js') }}"></script>
+<script src="{{ $saWidget->asset('js/ui-manager.js') }}"></script>
 @if($saWidget->feature('bootstrap_modal_compat'))
-<script src="{{ asset('vendor/smart-ai-assistant/js/host-compat.js') }}"></script>
+<script src="{{ $saWidget->asset('js/host-compat.js') }}"></script>
 @endif
-<script src="{{ asset('vendor/smart-ai-assistant/js/api-manager.js') }}"></script>
-<script src="{{ asset('vendor/smart-ai-assistant/js/file-preview.js') }}"></script>
-<script src="{{ asset('vendor/smart-ai-assistant/js/assistant.js') }}"></script>
+<script src="{{ $saWidget->asset('js/api-manager.js') }}"></script>
+<script src="{{ $saWidget->asset('js/file-preview.js') }}"></script>
+<script src="{{ $saWidget->asset('js/assistant.js') }}"></script>
 

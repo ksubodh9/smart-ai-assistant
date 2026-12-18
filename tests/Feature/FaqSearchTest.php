@@ -111,6 +111,40 @@ class FaqSearchTest extends TestCase
         $this->ask('mpin error aa raha hai', ['locale' => 'en'])->assertJsonPath('blocks.0.text', 'Open Profile.');
     }
 
+    public function test_an_error_on_the_page_is_answered_word_for_word_without_the_service(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('down'));
+        $faq = app(FaqRepository::class);
+        $faq->save('AEPS', 'Bank declined', 'Contact the bank.', null, ['Suspected Fraud', 'declined'], []);
+        $faq->save('AEPS', 'Not linked', 'Select another bank.', null, ['Customer  number is not linked with Selected Bank.', 'shared by two'], []);
+        $faq->save('AEPS', 'Other', 'Other.', null, ['shared by two'], []);
+
+        $page = fn (string $text) => $this->ask($text, ['source' => 'page_error']);
+
+        // The longest phrasing wins; case, punctuation and spaces do not matter
+        $page("Reason: CW failed, suspected fraud. Customer number is NOT linked\nwith selected bank, Status Code: 10004")
+            ->assertJsonPath('blocks.0.text', 'Select another bank.')->assertJsonPath('actions.0.id', 'other');
+        $page('CW failed - SUSPECTED FRAUD, Code: 1')->assertJsonPath('blocks.0.text', 'Contact the bank.');
+        Http::assertNothingSent();
+
+        // One word, part of a word, or a phrasing of two entries does not decide
+        foreach (['Payment was declined at 10:30', 'Unsuspected fraudster at the door', 'This is shared by two entries'] as $text) {
+            $page($text)->assertJsonPath('meta.source', 'unknown');
+        }
+    }
+
+    public function test_typed_messages_need_a_longer_phrasing_and_vague_ones_stay_a_choice(): void
+    {
+        $this->service('ambiguous', [$this->login->id, $this->mpin->id]);
+        $faq = app(FaqRepository::class);
+        $faq->save('AEPS', 'Bank declined', 'Contact the bank.', null, ['Suspected Fraud', 'bank says no again', 'error aa raha hai'], []);
+
+        $this->ask('my card shows suspected fraud now')->assertJsonPath('blocks.0.text', 'Is it one of these?');
+        $this->ask('error aa raha hai', ['locale' => 'en'])->assertJsonPath('blocks.0.text', 'Is it one of these?');
+        $this->ask('Suspected fraud!')->assertJsonPath('blocks.0.text', 'Contact the bank.');
+        $this->ask('help, the bank says no again today')->assertJsonPath('blocks.0.text', 'Contact the bank.');
+    }
+
     public function test_no_match_goes_on_to_the_next_strategy(): void
     {
         $this->service('none', [$this->mpin->id]);

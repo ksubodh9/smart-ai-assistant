@@ -33,12 +33,19 @@ All notable changes to the Smart AI Assistant package will be documented in this
   retrieval service (`smart-ai-retrieval`). It gets redacted text and returns entry ids only.
   - Confident match: the stored answer, with "Not what you meant?". Unsure: "Is it one of these?" with
     buttons (`POST /smart-assistant/faq`). No match: the other strategies, as before.
+  - A message that contains a question or phrasing word for word is answered without the service, so
+    also while it is down: 2+ words for errors clicked on the page, 3+ for typed text, or the whole
+    message. Not for vague messages.
   - A message the interpreter calls vague always gets the choice, never an answer.
   - `FaqSearchStrategy` runs before the input guard and escalation: questions their patterns also
     catch ("my cancelled ticket refund") are answered, keeping the ticket button.
   - `smart-ai:import-faq <file>` loads questions, answers, other phrasings ("Also asked as:" line),
     button labels and first fact values; `smart-ai:reindex` sends the entries to the service.
   - Fails open: after an error or timeout (1.5 s) the service is skipped for 30 s.
+- Error definitions: the longest matching text wins (was: the oldest), and extra spaces no longer
+  prevent a match. A short entry such as "failed" used to hide the entry for the full message.
+- Widget: script and stylesheet URLs change with the files, so a browser no longer keeps running the
+  scripts of an earlier release (it showed "Is it one of these?" without its buttons).
 - Widget: a reply longer than the panel is shown from its start, not its end.
 - **Playbooks** (capability `playbooks`, off by default): status replies from the user's own records,
   without asking for a reference number.
@@ -68,7 +75,7 @@ All notable changes to the Smart AI Assistant package will be documented in this
    `PlaybookStrategy::class`. Add patterns for messages that say only that something fails ("error aa
    raha hai") to `understanding.patterns.vague`; `tests/Fixtures/maddoxpay-config.php` has three.
    They also apply with FAQ search off: such messages then get the clarifying question.
-5. Republish assets (`vendor:publish --tag=smart-ai-assistant-assets --force`) and hard-refresh.
+5. Republish assets (`vendor:publish --tag=smart-ai-assistant-assets --force`) and run `php artisan view:clear`.
 
 ---
 

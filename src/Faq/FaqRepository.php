@@ -34,6 +34,44 @@ class FaqRepository
     }
 
     /**
+     * The entry whose question or phrasing stands word for word in the text
+     * (case, punctuation and white space aside). The longest one wins; one that
+     * belongs to several entries does not decide.
+     *
+     * @param  int  $minWords  Shorter phrasings count only as the whole text
+     */
+    public function contained(string $service, string $text, int $minWords): ?ErrorDefinition
+    {
+        $text = $this->words($text);
+        $length = 0;
+        $found = [];
+
+        foreach ($text === '' ? [] : $this->all($service) as $entry) {
+            foreach ([$entry->key_text, ...array_values((array) ($entry->meta['variants'] ?? []))] as $phrase) {
+                $phrase = $this->words((string) $phrase);
+
+                if ($phrase === '' || strlen($phrase) < $length || !str_contains(" {$text} ", " {$phrase} ")) {
+                    continue;
+                }
+
+                if ($phrase !== $text && substr_count($phrase, ' ') + 1 < $minWords) {
+                    continue;
+                }
+
+                $found = strlen($phrase) > $length ? [$entry->id => $entry] : $found + [$entry->id => $entry];
+                $length = strlen($phrase);
+            }
+        }
+
+        return count($found) === 1 ? reset($found) : null;
+    }
+
+    private function words(string $text): string
+    {
+        return trim(preg_replace('/[^\p{L}\p{M}\p{N}]+/u', ' ', mb_strtolower($text)) ?? '');
+    }
+
+    /**
      * Entries as the retrieval service indexes them: no answers, they stay here.
      *
      * @return list<array<string, mixed>>

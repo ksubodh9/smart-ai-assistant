@@ -66,6 +66,18 @@ class DatabaseKnowledgeSourceTest extends TestCase
         }
     }
 
+    public function test_the_full_error_text_wins_over_one_word_of_it(): void
+    {
+        foreach (['failed', 'Customer  number is not linked', 'number'] as $key) {
+            ErrorDefinition::create(['service' => 'AEPS', 'key_text' => $key, 'answer_en' => $key]);
+        }
+
+        // The stored text has two spaces, the page shows one (or a line break)
+        $this->assertSame('Customer  number is not linked', $this->find('Withdrawal failed: Customer number is not linked.')[0]->key);
+        $this->assertSame('Customer  number is not linked', $this->find("failed\nCustomer number is\nnot linked")[0]->key);
+        $this->assertSame('failed', $this->find('Withdrawal failed')[0]->key);
+    }
+
     public function test_the_container_builds_it_for_the_configured_service(): void
     {
         ErrorDefinition::create(['service' => 'PAN', 'key_text' => 'capture timeout', 'answer_en' => 'x']);
