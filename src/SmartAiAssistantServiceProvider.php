@@ -308,6 +308,7 @@ class SmartAiAssistantServiceProvider extends ServiceProvider
                 \Subodh\SmartAiAssistant\Console\Commands\ManageNotices::class,
                 \Subodh\SmartAiAssistant\Console\Commands\ManageFacts::class,
                 \Subodh\SmartAiAssistant\Console\Commands\ImportFaq::class,
+                \Subodh\SmartAiAssistant\Console\Commands\ExportFaq::class,
                 \Subodh\SmartAiAssistant\Console\Commands\Reindex::class,
             ]);
         }

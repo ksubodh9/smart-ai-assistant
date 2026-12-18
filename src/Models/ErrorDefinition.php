@@ -21,4 +21,23 @@ class ErrorDefinition extends Model
         'meta' => 'array',
         'created_by_ai' => 'boolean',
     ];
+
+    /**
+     * @return array<string, string> Every answer per language code, outdated translations included
+     */
+    public function allAnswers(): array
+    {
+        return array_filter(
+            ['en' => $this->answer_en, 'hi' => $this->answer_hi] + (array) ($this->meta['answers'] ?? []),
+            fn ($text) => is_string($text) && trim($text) !== '',
+        );
+    }
+
+    /**
+     * @return array<string, string> The answers users may see: without translations of an earlier master text
+     */
+    public function answers(): array
+    {
+        return array_diff_key($this->allAnswers(), array_flip((array) ($this->meta['outdated'] ?? [])));
+    }
 }

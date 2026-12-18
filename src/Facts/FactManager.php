@@ -111,10 +111,10 @@ class FactManager
         $used = [];
 
         ErrorDefinition::query()
-            ->where(fn ($query) => $query->where('answer_en', 'like', '%{{%')->orWhere('answer_hi', 'like', '%{{%'))
-            ->select(['id', 'answer_en', 'answer_hi'])
+            ->where(fn ($query) => $query->where('answer_en', 'like', '%{{%')->orWhere('answer_hi', 'like', '%{{%')->orWhere('meta', 'like', '%{{%'))
+            ->select(['id', 'answer_en', 'answer_hi', 'meta'])
             ->each(function (ErrorDefinition $entry) use (&$used) {
-                foreach (FactRenderer::keysIn($entry->answer_en . "\n" . $entry->answer_hi) as $key) {
+                foreach (FactRenderer::keysIn(implode("\n", $entry->answers())) as $key) {
                     $used[$key] = ($used[$key] ?? 0) + 1;
                 }
             });

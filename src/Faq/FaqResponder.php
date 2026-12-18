@@ -28,10 +28,7 @@ class FaqResponder
      */
     public function answer(ErrorDefinition $entry, bool $matched, bool $offerTicket = false): ?Resolution
     {
-        $answers = $this->facts->render(array_filter(
-            ['en' => $entry->answer_en, 'hi' => $entry->answer_hi],
-            fn ($text) => $text !== null && trim($text) !== '',
-        ));
+        $answers = $this->facts->render($entry->answers());
 
         if ($answers === []) {
             return null;

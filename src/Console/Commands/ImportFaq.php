@@ -5,177 +5,129 @@ namespace Subodh\SmartAiAssistant\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Subodh\SmartAiAssistant\Facts\FactManager;
 use Subodh\SmartAiAssistant\Faq\FaqRepository;
-use Throwable;
+use Subodh\SmartAiAssistant\Faq\FaqSheet;
+use Subodh\SmartAiAssistant\Faq\FaqSheetChecker;
 
 class ImportFaq extends Command
 {
     protected $signature = 'smart-ai:import-faq
-        {file : Excel or CSV file. First sheet, by header: question (or query), answer_en (or draft_answer), and optionally answer_hi, label_en, label_hi}
+        {file : The answers sheet (Excel or CSV), e.g. from smart-ai:export-faq. Needs the columns question and answer_en; with key and status, only approved rows are loaded}
+        {--check : Show what would change and what is wrong; change nothing}
         {--domain= : Knowledge domain (service) for the entries; defaults to config default_service}
         {--replace : Delete FAQ entries of this domain that are not in the file}
         {--variants-marker=Also asked as: : Starts the last line of an answer that lists other phrasings, separated by ";"}';
 
-    protected $description = 'Import FAQ entries for the FAQ search, with other phrasings, button labels and first values of facts (sheet "Facts")';
+    protected $description = 'Check and load the answers sheet: answers, translations, button labels, phrasings, first values of facts (sheet "Facts"), then update the search';
 
-    private const COLUMNS = [
-        'question'  => ['question', 'query'],
-        'answer_en' => ['answer_en', 'draft_answer'],
-        'answer_hi' => ['answer_hi'],
-        'label_en'  => ['label_en'],
-        'label_hi'  => ['label_hi'],
-    ];
-
-    public function handle(FaqRepository $faq, FactManager $facts)
+    public function handle(FaqSheet $reader, FaqSheetChecker $checker, FaqRepository $faq, FactManager $facts)
     {
+        $service = $this->option('domain') ?: config('smart-ai-assistant.default_service', 'general');
+
         try {
-            $book = $this->open((string) $this->argument('file'));
-            $rows = $this->rows($book);
+            $sheet = $reader->read((string) $this->argument('file'), (string) $this->option('variants-marker'));
         } catch (InvalidArgumentException $e) {
             $this->error($e->getMessage());
 
             return 1;
         }
 
-        $service = $this->option('domain') ?: config('smart-ai-assistant.default_service', 'general');
+        $report = $checker->check($sheet, $service);
 
-        [$phrasings, $deleted] = DB::transaction(function () use ($rows, $faq, $service) {
-            $phrasings = 0;
-
-            foreach ($rows as $row) {
-                [$answer, $variants] = $this->splitVariants($row['answer_en']);
-                $faq->save($service, $row['question'], $answer, $row['answer_hi'] ?: null, $variants, array_filter(['en' => $row['label_en'], 'hi' => $row['label_hi']]));
-                $phrasings += count($variants);
+        // Without key and status this is an older sheet: no list of what to improve in it
+        if ($this->option('check') || $sheet['managed']) {
+            foreach ($report['changes'] as $line) {
+                $this->line($line);
             }
 
-            return [$phrasings, $this->option('replace') ? $faq->deleteExcept($service, array_column($rows, 'question')) : 0];
+            foreach ($report['warnings'] as $line) {
+                $this->warn($line);
+            }
+        }
+
+        foreach ($report['errors'] as $line) {
+            $this->error($line);
+        }
+
+        if ($this->option('check') || $report['errors'] !== []) {
+            $this->info(sprintf(
+                '%d changes, %d unchanged, %d drafts (not loaded), %d warnings, %d errors. Nothing was saved.',
+                count($report['changes']),
+                $report['unchanged'],
+                $report['drafts'],
+                count($report['warnings']),
+                count($report['errors']),
+            ));
+
+            return $report['errors'] === [] ? 0 : 1;
+        }
+
+        $deleted = DB::transaction(function () use ($report, $sheet, $faq, $service) {
+            foreach ($report['retire'] as $entry) {
+                $entry->delete();
+            }
+
+            foreach ($report['load'] as $row) {
+                $faq->store($service, $row);
+            }
+
+            return $this->option('replace') ? $faq->deleteExcept($service, $sheet['rows']) : 0;
         });
 
-        $this->info(sprintf('Imported %d FAQ entries with %d phrasings (%s).', count($rows), $phrasings, $service));
+        $this->info(sprintf('Imported %d FAQ entries with %d phrasings (%s).', count($report['load']), array_sum(array_map(fn ($row) => count($row['phrasings']), $report['load'])), $service));
+
+        if ($report['drafts'] > 0) {
+            $this->info("Left out {$report['drafts']} drafts.");
+        }
+
+        if ($report['retire'] !== []) {
+            $this->info('Retired ' . count($report['retire']) . ' entries.');
+        }
 
         if ($deleted > 0) {
             $this->info("Deleted {$deleted} entries that are not in the file.");
         }
 
-        $this->importFacts($book, $facts);
+        $this->importFacts($sheet['facts'], $facts);
 
         foreach ($facts->missing() as $key => $answers) {
             $this->warn("Fact {$key} has no value; the lines that use it are left out of {$answers} answer(s).");
         }
 
-        $this->line('Now run smart-ai:reindex to update the search.');
+        if (!config('smart-ai-assistant.capabilities.faq_search')) {
+            $this->line('The FAQ search is off (capability faq_search). Run smart-ai:reindex before you turn it on.');
+
+            return 0;
+        }
+
+        if ($this->call('smart-ai:reindex') !== 0) {
+            $this->error('The answers are saved, but the search still has the earlier ones. Run smart-ai:reindex when the service is up.');
+
+            return 1;
+        }
 
         return 0;
-    }
-
-    private function open(string $file): Spreadsheet
-    {
-        if (!is_file($file)) {
-            throw new InvalidArgumentException("File not found: {$file}");
-        }
-
-        try {
-            $reader = IOFactory::createReaderForFile($file);
-            $reader->setReadDataOnly(true);
-
-            return $reader->load($file);
-        } catch (Throwable $e) {
-            throw new InvalidArgumentException('Failed to read the file: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * @return list<array{question: string, answer_en: string, answer_hi: string, label_en: string, label_hi: string}>
-     */
-    private function rows(Spreadsheet $book): array
-    {
-        $rows = $book->getSheet(0)->toArray(null, true, false);
-        $header = array_map(fn ($name) => mb_strtolower(trim((string) $name)), array_shift($rows) ?? []);
-        $columns = [];
-
-        foreach (self::COLUMNS as $field => $names) {
-            $found = array_intersect($header, $names);
-            $columns[$field] = $found === [] ? null : array_key_first($found);
-        }
-
-        if ($columns['question'] === null || $columns['answer_en'] === null) {
-            throw new InvalidArgumentException('The first sheet needs the columns question and answer_en.');
-        }
-
-        $entries = [];
-
-        foreach ($rows as $number => $row) {
-            $entry = array_map(fn ($column) => $column === null ? '' : trim((string) ($row[$column] ?? '')), $columns);
-
-            if ($entry['question'] === '' && $entry['answer_en'] === '') {
-                continue;
-            }
-
-            if ($entry['question'] === '' || $entry['answer_en'] === '') {
-                throw new InvalidArgumentException('Row ' . ($number + 2) . ' needs both a question and an answer.');
-            }
-
-            if (mb_strlen($entry['question']) > 255) {
-                throw new InvalidArgumentException('Row ' . ($number + 2) . ': the question is longer than 255 characters.');
-            }
-
-            $entries[] = $entry;
-        }
-
-        if ($entries === []) {
-            throw new InvalidArgumentException('The first sheet has no entries.');
-        }
-
-        return $entries;
-    }
-
-    /**
-     * @return array{0: string, 1: list<string>} The answer users see, and the phrasings that only the search uses
-     */
-    private function splitVariants(string $answer): array
-    {
-        $marker = trim((string) $this->option('variants-marker'));
-        $start = $marker === '' ? false : mb_strripos($answer, "\n" . $marker);
-
-        if ($start === false) {
-            return [$answer, []];
-        }
-
-        $variants = array_map('trim', explode(';', mb_substr($answer, $start + 1 + mb_strlen($marker))));
-
-        return [trim(mb_substr($answer, 0, $start)), array_values(array_unique(array_filter($variants, fn ($v) => $v !== '')))];
     }
 
     /**
      * First values only: a fact that already has one is managed with smart-ai:fact.
      */
-    private function importFacts(Spreadsheet $book, FactManager $facts): void
+    private function importFacts(array $values, FactManager $facts): void
     {
-        $sheet = $book->getSheetByName('Facts');
-
-        if ($sheet === null) {
-            return;
-        }
-
-        $locale = config('smart-ai-assistant.locales.default', 'en');
-
-        foreach (array_slice($sheet->toArray(null, true, false), 1) as $row) {
-            [$key, $value] = [trim((string) ($row[0] ?? '')), trim((string) ($row[1] ?? ''))];
-
-            if ($key === '' || $value === '') {
-                continue;
-            }
-
+        foreach ($values as $key => $value) {
             if ($facts->history($key)->isNotEmpty()) {
-                $this->line("Fact {$key} already has a value; kept.");
+                $current = $facts->current([$key])->get($key);
+
+                if ($current === null || !in_array($value, $current->texts, true)) {
+                    $this->line("Fact {$key} already has a value; kept.");
+                }
+
                 continue;
             }
 
             try {
-                $facts->set($key, [$locale => $value], null, 'import');
+                $facts->set($key, [config('smart-ai-assistant.locales.default', 'en') => $value], null, 'import');
                 $this->line("Fact {$key} set to: {$value}");
             } catch (InvalidArgumentException $e) {
                 $this->warn("Fact {$key} skipped: {$e->getMessage()}");

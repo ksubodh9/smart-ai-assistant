@@ -102,7 +102,7 @@ class DatabaseKnowledgeSource implements KnowledgeSource
             id: $definition->id,
             sourceId: self::SOURCE_ID,
             key: $definition->key_text,
-            content: ['en' => $definition->answer_en, 'hi' => $definition->answer_hi],
+            content: $definition->answers(),
             domains: [$definition->service],
         );
     }

@@ -96,7 +96,7 @@ class ImportFaqCommandTest extends TestCase
     {
         foreach ([
             [[['a', 'b'], ['Q', 'A']], 'needs the columns question and answer_en'],
-            [[['question', 'answer_en'], ['Q1', 'A1'], ['Q2', null]], 'Row 3 needs both'],
+            [[['question', 'answer_en'], ['Q1', 'A1'], ['Q2', null]], 'Row 3: needs both'],
             [[['question', 'answer_en'], [str_repeat('q', 256), 'A']], 'longer than 255'],
             [[['question', 'answer_en']], 'no entries'],
         ] as [$rows, $message]) {

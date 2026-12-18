@@ -242,16 +242,48 @@ domain `general`). Publish the config once
        and "Calibrated thresholds into the service").
     2. Set `SMART_AI_RETRIEVAL_URL` and `SMART_AI_RETRIEVAL_TOKEN` (the
        service's `SERVICE_TOKEN`).
-    3. `php artisan smart-ai:import-faq FAQ.xlsx [--replace]`. First sheet, by
-       header: `question`, `answer_en`, and optionally `answer_hi`, `label_en`,
-       `label_hi` (short button texts). A last line "Also asked as: a; b; c" in
-       an answer becomes search phrasings. A sheet `Facts` (key, value) sets
-       facts that have no value yet.
-    4. `php artisan smart-ai:reindex`, also after every later change. It warns
-       when the service has no calibrated thresholds; do not go live then.
-    5. Turn the capability on.
+    3. Load the answers: `php artisan smart-ai:import-faq answers.xlsx` (below).
+    4. `php artisan smart-ai:reindex`. It warns when the service has no
+       calibrated thresholds; do not go live then.
+    5. Turn the capability on. From now on every import updates the search too.
 
     If the service is down, messages are answered without it.
+
+### Changing the answers
+
+The answers live in an Excel sheet; the database is loaded from it.
+
+```bash
+php artisan smart-ai:export-faq answers.xlsx           # the current answers
+# edit; set the status of finished rows to "approved"
+php artisan smart-ai:import-faq answers.xlsx --check   # what would change, what is wrong
+php artisan smart-ai:import-faq answers.xlsx           # load, then update the search
+```
+
+| Column | Meaning |
+|---|---|
+| `key` | Fixed name of the entry (`login-code-missing`). Lets you reword the question |
+| `action` | `retire` removes the entry. `change` must find a stored entry, so it cannot add a second one. `add` or empty: create or update |
+| `status` | Only `approved` rows are loaded; `draft` rows may be incomplete |
+| `question`, `answer_en` | The master text |
+| `answer_<language>`, `label_<language>` | Translations and short button texts, for every language in `locales` (`answer_hi_latn` for `hi-Latn`) |
+| `translations_ok` | `yes`: the translations still fit the changed English answer |
+| `phrasings` | Other ways to ask and exact error texts, separated by `;` |
+| `source`, `approved_by`, `approved_on`, `review_by`, `note` | Where the answer comes from and who stands for it |
+
+- When the English answer changes and a translation does not, the translation is
+  no longer shown (users get the fallback language) until it is redone or
+  confirmed with `translations_ok`.
+- An import with errors saves nothing: a key or question used twice, a fact
+  without a value, a translation with other facts or numbers than the English
+  answer.
+- The sheet can hold only the rows that change. `--replace` deletes every entry
+  that is not in it.
+- A sheet `Facts` (key, value) sets facts that have no value yet; later changes
+  go through `smart-ai:fact`.
+- Older sheets without `key` and `status` still load: every row, matched by
+  question, phrasings also from a last line "Also asked as: a; b; c". To give
+  these entries keys, export them and import the export once.
 
 The config is merged one level deep: a top-level key in your file replaces the
 package's value for that key entirely. The exception is `widget`, whose

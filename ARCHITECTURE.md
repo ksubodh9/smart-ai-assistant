@@ -434,7 +434,12 @@ abuse are never sent.
 
 FAQ entries are rows of `smart_ai_error_definitions` with `meta.match = faq`
 (`Faq\FaqRepository`): `key_text` is the question, `meta.variants` the other
-phrasings, `meta.label` the button texts. `smart-ai:reindex` sends question and
+phrasings, `meta.label` the button texts, `meta.key` the fixed name in the
+answers sheet, `meta.answers` the languages without a column, `meta.outdated` the
+translations that no longer fit the English text. `ErrorDefinition::answers()`
+returns what users may see. `Faq\FaqSheet` reads and writes the sheet,
+`Faq\FaqSheetChecker` compares it with the stored entries without changing
+anything; the import runs the check first. `smart-ai:reindex` sends question and
 phrasings, never answers. `HttpFaqSearch` fails open and pauses for
 `retrieval.retry_after` seconds (cache) after a failure, reporting it once.
 

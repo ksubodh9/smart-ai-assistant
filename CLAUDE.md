@@ -34,7 +34,9 @@ php artisan smart-ai:notice [list] [--all] | end PAYMENTS | end --id=3 | end --a
 
 # Values that change over time, written in KB answers as {{key}}; never put a changeable amount in the answer text
 php artisan smart-ai:fact set support_email "help@example.com" [--text="hi:..."] [--from="2027-04-01 00:00"]
-php artisan smart-ai:import-faq FAQ.xlsx [--replace]   # questions, answers, phrasings, labels, first facts
+# The answers sheet (README, "Changing the answers"): export, edit, check, load. Only rows with status approved are loaded
+php artisan smart-ai:export-faq answers.xlsx [--force]
+php artisan smart-ai:import-faq answers.xlsx [--check] [--replace]   # also updates the search when faq_search is on
 php artisan smart-ai:reindex                          # send FAQ entries to the retrieval service
 php artisan smart-ai:fact [list] | remove <key> | history <key> | check   # check: used in answers but no value
 

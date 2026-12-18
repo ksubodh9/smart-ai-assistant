@@ -48,6 +48,14 @@ All notable changes to the Smart AI Assistant package will be documented in this
 - Widget: script and stylesheet URLs change with the files, so a browser no longer keeps running the
   scripts of an earlier release (it showed "Is it one of these?" without its buttons).
 - Widget: a reply longer than the panel is shown from its start, not its end.
+- **Answers sheet**: the FAQ answers are kept in one Excel sheet (README, "Changing the answers").
+  - `smart-ai:export-faq <file>` writes the current answers, phrasings, labels and facts.
+  - `smart-ai:import-faq` takes answers and labels in every language of `locales`, loads only approved
+    rows, retires entries, finds entries by a fixed `key`, and updates the search itself when
+    `faq_search` is on. `--check` shows changes and problems and saves nothing.
+  - A translation of an earlier English answer is no longer shown until it is redone.
+  - No migration: the new values are in the existing `meta` column. Export and import once to give
+    existing entries their keys.
 - **Playbooks** (capability `playbooks`, off by default): status replies from the user's own records,
   without asking for a reference number.
   - When the widget opens, records still waiting for something are offered as buttons
